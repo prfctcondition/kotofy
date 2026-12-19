@@ -81,10 +81,73 @@ impl StorageManager {
     }
 }
 
+fn parse_play_mode(m_val: &serde_json::Value) -> PlayMode {
+    let raw = m_val.get("PlayMode").or_else(|| m_val.get("play_mode"));
+    match raw {
+        Some(serde_json::Value::Number(n)) => {
+            PlayMode::from_index(n.as_i64().unwrap_or(0) as i32)
+        }
+        Some(serde_json::Value::String(s)) => match s.as_str() {
+            "RepeatWhileHeld" | "repeat_while_held" => PlayMode::RepeatWhileHeld,
+            "ToggleRepeat" | "toggle_repeat" => PlayMode::ToggleRepeat,
+            _ => PlayMode::SingleTime,
+        },
+        _ => PlayMode::SingleTime,
+    }
+}
+
+fn parse_macro_value(m_val: &serde_json::Value, fallback_name: &str) -> Macro {
+    let m_name = m_val["Name"]
+        .as_str()
+        .or_else(|| m_val["name"].as_str())
+        .unwrap_or(fallback_name)
+        .to_string();
+    let mut m = Macro::new(m_name);
+    if let Some(vk) = m_val["BindKey"].as_u64().or_else(|| m_val["bind_key"].as_u64()) {
+        if vk > 0 {
+            m.bind_key = Some(vk as u32);
+        }
+    }
+    m.play_mode = parse_play_mode(m_val);
+    if let Some(en) = m_val["IsHotkeyEnabled"]
+        .as_bool()
+        .or_else(|| m_val["is_enabled"].as_bool())
+    {
+        m.is_enabled = en;
+    }
+    if let Some(rd) = m_val["RepeatDelayMs"]
+        .as_u64()
+        .or_else(|| m_val["repeat_delay_ms"].as_u64())
+    {
+        m.repeat_delay_ms = rd as u32;
+    }
+    if let Some(events_arr) = m_val["Events"].as_array().or_else(|| m_val["events"].as_array()) {
+        for ev in events_arr {
+            let vk = ev["Vk"].as_u64().or_else(|| ev["vk"].as_u64()).unwrap_or(0) as u32;
+            let down = ev["Down"]
+                .as_bool()
+                .or_else(|| ev["down"].as_bool())
+                .unwrap_or(true);
+            let delay_ms = ev["DelayMs"]
+                .as_f64()
+                .or_else(|| ev["delay_ms"].as_f64())
+                .unwrap_or(2.0);
+            let enabled = ev["Enabled"]
+                .as_bool()
+                .or_else(|| ev["enabled"].as_bool())
+                .unwrap_or(true);
+            let mut key_ev = KeyEvent::new(vk, down, delay_ms);
+            key_ev.enabled = enabled;
+            m.events.push(key_ev);
+        }
+    }
+    m
+}
+
 pub fn parse_and_import_json(content: &str, config: &mut AppConfig) -> Result<String, String> {
     let val: serde_json::Value = serde_json::from_str(content).map_err(|e| e.to_string())?;
 
-    // Case 1: .zprofile format (contains "Macros" array)
+    // Case 1: .zprofile / profile .koto format (contains "Macros" array)
     if let Some(macros_arr) = val.get("Macros").or_else(|| val.get("macros")).and_then(|m| m.as_array()) {
         let profile_name = val["Name"]
             .as_str()
@@ -92,35 +155,10 @@ pub fn parse_and_import_json(content: &str, config: &mut AppConfig) -> Result<St
             .unwrap_or("Imported Profile")
             .trim();
 
-        let mut macros = Vec::new();
-        for m_val in macros_arr {
-            let m_name = m_val["Name"]
-                .as_str()
-                .or_else(|| m_val["name"].as_str())
-                .unwrap_or("Macro")
-                .to_string();
-            let mut m = Macro::new(m_name);
-            if let Some(vk) = m_val["BindKey"].as_u64().or_else(|| m_val["bind_key"].as_u64()) {
-                if vk > 0 {
-                    m.bind_key = Some(vk as u32);
-                }
-            }
-            if let Some(pm) = m_val["PlayMode"].as_i64().or_else(|| m_val["play_mode"].as_i64()) {
-                m.play_mode = PlayMode::from_index(pm as i32);
-            }
-            if let Some(en) = m_val["IsHotkeyEnabled"].as_bool().or_else(|| m_val["is_enabled"].as_bool()) {
-                m.is_enabled = en;
-            }
-            if let Some(events_arr) = m_val["Events"].as_array().or_else(|| m_val["events"].as_array()) {
-                for ev in events_arr {
-                    let vk = ev["Vk"].as_u64().or_else(|| ev["vk"].as_u64()).unwrap_or(0) as u32;
-                    let down = ev["Down"].as_bool().or_else(|| ev["down"].as_bool()).unwrap_or(true);
-                    let delay_ms = ev["DelayMs"].as_f64().or_else(|| ev["delay_ms"].as_f64()).unwrap_or(2.0);
-                    m.events.push(KeyEvent::new(vk, down, delay_ms));
-                }
-            }
-            macros.push(m);
-        }
+        let macros: Vec<Macro> = macros_arr
+            .iter()
+            .map(|m_val| parse_macro_value(m_val, "Macro"))
+            .collect();
 
         // Check if profile with this name already exists
         if let Some(existing) = config.profiles.iter_mut().find(|p| p.name.eq_ignore_ascii_case(profile_name)) {
@@ -155,26 +193,10 @@ pub fn parse_and_import_json(content: &str, config: &mut AppConfig) -> Result<St
         return Ok(format!("Imported profile '{}' with {} macros", profile_name, macros_arr.len()));
     }
 
-    // Case 2: .zmacro format (single macro, contains "Events" array)
+    // Case 2: .zmacro / single macro .koto format (contains "Events" array)
     if val.get("Events").is_some() || val.get("events").is_some() {
-        let name = val["Name"].as_str().or_else(|| val["name"].as_str()).unwrap_or("Imported Macro").to_string();
-        let mut m = Macro::new(name.clone());
-        if let Some(vk) = val["BindKey"].as_u64().or_else(|| val["bind_key"].as_u64()) {
-            if vk > 0 {
-                m.bind_key = Some(vk as u32);
-            }
-        }
-        if let Some(pm) = val["PlayMode"].as_i64().or_else(|| val["play_mode"].as_i64()) {
-            m.play_mode = PlayMode::from_index(pm as i32);
-        }
-        if let Some(events_arr) = val["Events"].as_array().or_else(|| val["events"].as_array()) {
-            for ev in events_arr {
-                let vk = ev["Vk"].as_u64().or_else(|| ev["vk"].as_u64()).unwrap_or(0) as u32;
-                let down = ev["Down"].as_bool().or_else(|| ev["down"].as_bool()).unwrap_or(true);
-                let delay_ms = ev["DelayMs"].as_f64().or_else(|| ev["delay_ms"].as_f64()).unwrap_or(2.0);
-                m.events.push(KeyEvent::new(vk, down, delay_ms));
-            }
-        }
+        let m = parse_macro_value(&val, "Imported Macro");
+        let name = m.name.clone();
 
         // Add to active profile
         if let Some(active_prof) = config.profiles.iter_mut().find(|p| p.id == config.active_profile_id) {

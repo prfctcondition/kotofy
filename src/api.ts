@@ -139,6 +139,20 @@ export const api = {
     return await invoke<AppConfig>('import_macro_content', { content });
   },
 
+  async exportKotoFile(defaultName: string, content: string): Promise<string | null> {
+    if (!isTauri()) {
+      const blob = new Blob([content], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = defaultName.endsWith('.koto') ? defaultName : `${defaultName}.koto`;
+      a.click();
+      URL.revokeObjectURL(url);
+      return a.download;
+    }
+    return await invoke<string | null>('export_koto_file', { defaultName, content });
+  },
+
   async getKeyName(vk: number | null): Promise<string> {
     if (!vk || vk === 0) return 'None';
     if (!isTauri()) {

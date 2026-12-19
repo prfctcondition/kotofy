@@ -130,6 +130,68 @@ fn import_macro_content(content: String, state: State<'_, AppState>) -> Result<A
 }
 
 #[tauri::command]
+async fn export_koto_file(default_name: String, content: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use std::path::PathBuf;
+        use windows_sys::Win32::UI::Controls::Dialogs::{
+            GetSaveFileNameW, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW,
+        };
+
+        let sanitized: String = default_name
+            .trim()
+            .chars()
+            .map(|c| match c {
+                '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
+                _ => c,
+            })
+            .collect();
+        let base_name = if sanitized.is_empty() {
+            "macro.koto".to_string()
+        } else if sanitized.to_lowercase().ends_with(".koto") {
+            sanitized
+        } else {
+            format!("{sanitized}.koto")
+        };
+
+        let mut file_buf = vec![0u16; 1024];
+        for (i, unit) in base_name.encode_utf16().take(file_buf.len() - 1).enumerate() {
+            file_buf[i] = unit;
+        }
+
+        let filter: Vec<u16> = "Kotofy Macro (*.koto)\0*.koto\0All Files (*.*)\0*.*\0\0"
+            .encode_utf16()
+            .collect();
+        let def_ext: Vec<u16> = "koto\0".encode_utf16().collect();
+        let title: Vec<u16> = "Export to .koto\0".encode_utf16().collect();
+
+        let mut ofn: OPENFILENAMEW = unsafe { std::mem::zeroed() };
+        ofn.lStructSize = std::mem::size_of::<OPENFILENAMEW>() as u32;
+        ofn.lpstrFilter = filter.as_ptr();
+        ofn.lpstrFile = file_buf.as_mut_ptr();
+        ofn.nMaxFile = file_buf.len() as u32;
+        ofn.lpstrDefExt = def_ext.as_ptr();
+        ofn.lpstrTitle = title.as_ptr();
+        ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST;
+
+        let ok = unsafe { GetSaveFileNameW(&mut ofn) };
+        if ok == 0 {
+            return Ok(None);
+        }
+
+        let len = file_buf.iter().position(|&c| c == 0).unwrap_or(file_buf.len());
+        let selected = String::from_utf16_lossy(&file_buf[..len]);
+        let mut path = PathBuf::from(&selected);
+        if path.extension().is_none() {
+            path.set_extension("koto");
+        }
+        std::fs::write(&path, content).map_err(|e| e.to_string())?;
+        Ok(Some(path.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn get_key_name(vk: u32) -> String {
     vk_to_string(vk)
 }
@@ -357,6 +419,7 @@ pub fn run() {
             set_paused,
             import_legacy_macros,
             import_macro_content,
+            export_koto_file,
             get_key_name,
             get_engine_status,
             app_minimize,

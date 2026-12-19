@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Play, Square as StopIcon, Circle, Keyboard, Plus, 
-  Trash2, Clock, Edit2, Check, Zap 
+  Trash2, Clock, Edit2, Check, Zap, Download 
 } from 'lucide-react';
 import { Macro, PlayMode } from '../types';
 
@@ -18,6 +18,7 @@ interface MacroHeaderProps {
   onAddKey: () => void;
   onUpdateMacro: (updated: Partial<Macro>) => void;
   onDeleteMacro: () => void;
+  onExportMacro: () => void;
   onBatchDelayMod: (delayMs: number) => void;
   hotkeyLabel: string;
 }
@@ -35,6 +36,7 @@ export const MacroHeader: React.FC<MacroHeaderProps> = ({
   onAddKey,
   onUpdateMacro,
   onDeleteMacro,
+  onExportMacro,
   onBatchDelayMod,
   hotkeyLabel,
 }) => {
@@ -252,6 +254,14 @@ export const MacroHeader: React.FC<MacroHeaderProps> = ({
               Apply
             </button>
           </div>
+
+          <button
+            onClick={onExportMacro}
+            className="w-7 h-7 rounded-full flex items-center justify-center liquid-glass-pill hover:liquid-glass-highlight text-[#142347] transition-all"
+            title="Export Macro (.koto)"
+          >
+            <Download className="w-3.5 h-3.5" />
+          </button>
 
           <button
             onClick={onDeleteMacro}

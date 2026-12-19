@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  FolderGit2, Plus, Upload, CheckSquare, Square, 
+  FolderGit2, Plus, Upload, Download, CheckSquare, Square, 
   Zap, Keyboard, Trash2, Settings as SettingsIcon 
 } from 'lucide-react';
 import { Profile, Macro } from '../types';
@@ -16,6 +16,7 @@ interface SidebarProps {
   onAddMacro: () => void;
   onToggleMacroEnabled: (macroId: string, enabled: boolean) => void;
   onImportLegacy: () => void;
+  onExportProfile: () => void;
   keyNames: Record<number, string>;
   onOpenSettings: () => void;
 }
@@ -31,6 +32,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onAddMacro,
   onToggleMacroEnabled,
   onImportLegacy,
+  onExportProfile,
   keyNames,
   onOpenSettings,
 }) => {
@@ -59,9 +61,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
         <div className="flex items-center gap-1">
           <button
+            onClick={onExportProfile}
+            className="w-7 h-7 rounded-full flex items-center justify-center liquid-glass-pill hover:liquid-glass-highlight text-[#142347] transition-all"
+            title="Export active profile (.koto)"
+          >
+            <Download className="w-3.5 h-3.5" />
+          </button>
+          <button
             onClick={onImportLegacy}
             className="w-7 h-7 rounded-full flex items-center justify-center liquid-glass-pill hover:liquid-glass-highlight text-[#142347] transition-all"
-            title="Import legacy .zmacro files"
+            title="Import macros (.koto, .zmacro, .zprofile)"
           >
             <Upload className="w-3.5 h-3.5" />
           </button>
@@ -239,7 +248,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <SettingsIcon className="w-3.5 h-3.5" />
           <span>Engine Settings</span>
         </button>
-        <span className="text-[10px] font-mono text-[#5A6B87]/60">v0.1.1</span>
+        <span className="text-[10px] font-mono text-[#5A6B87]/60">v0.1.2</span>
       </div>
     </aside>
   );

@@ -175,7 +175,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 type="button"
                 onClick={onImportFile}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold liquid-glass-pill hover:liquid-glass-highlight text-[#142347]"
-                title="Select .zmacro or .zprofile files from your computer"
+                title="Select .koto, .zmacro, or .zprofile files from your computer"
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>Import from File...</span>

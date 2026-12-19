@@ -81,7 +81,7 @@ rewritten from scratch in **rust** and **tauri v2**, kotofy focuses on clean per
 
 ## ⚡ architectural comparison
 
-| dimension | **kotofy (rust v0.1.1)** | **zen zakura macro (legacy)** | **generic macro tools** |
+| dimension | **kotofy (rust v0.1.2)** | **zen zakura macro (legacy)** | **generic macro tools** |
 | :--- | :--- | :--- | :--- |
 | **runtime engine** | **native rust + win32 api** | c# / .net framework | c# / electron / python |
 | **timer precision** | **< 0.05 ms (qpc + spin-wait)** | ~15.6 ms (thread.sleep) | 10 – 20 ms os jitter |
@@ -98,7 +98,7 @@ rewritten from scratch in **rust** and **tauri v2**, kotofy focuses on clean per
 
 ### windows setup (recommended)
 1. download the latest installer from the [releases page](https://github.com/prfctcondition/kotofy/releases/latest):
-   - **`kotofy-windows-setup-v0.1.1.exe`**
+   - **`kotofy-windows-setup-v0.1.2.exe`**
 2. run the setup wizard to install kotofy with desktop and start menu shortcuts.
 3. launch kotofy and configure your profiles.
 
@@ -132,7 +132,7 @@ npm run tauri build
 # compile inno setup installer
 iscc installer.iss
 ```
-the output installer will be generated in `installer_output/kotofy-windows-setup-v0.1.1.exe`.
+the output installer will be generated in `installer_output/kotofy-windows-setup-v0.1.2.exe`.
 
 ---
 

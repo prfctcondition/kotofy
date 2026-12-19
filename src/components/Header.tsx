@@ -1,19 +1,15 @@
 import React from 'react';
-import { Minus, Square, X, Search } from 'lucide-react';
+import { Minus, Square, X } from 'lucide-react';
 import { api } from '../api';
 import logoImg from '../assets/logo.png';
 
 interface HeaderProps {
-  searchQuery: string;
-  setSearchQuery: (q: string) => void;
   isPaused: boolean;
   onTogglePause: () => void;
   pauseKeyName?: string;
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  searchQuery,
-  setSearchQuery,
   isPaused,
   onTogglePause,
   pauseKeyName = 'F12',
@@ -49,27 +45,6 @@ export const Header: React.FC<HeaderProps> = ({
           <span className="font-bold text-sm tracking-tight font-display text-[#142347]">
             Kotofy
           </span>
-        </div>
-      </div>
-
-      {/* Center: Search Capsule */}
-      <div 
-        data-tauri-drag-region 
-        style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
-        className="flex-1 max-w-md mx-6 cursor-grab active:cursor-grabbing"
-      >
-        <div 
-          style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-          className="relative flex items-center w-full cursor-default"
-        >
-          <Search className="w-4 h-4 absolute left-3.5 text-[#5A6B87]/60 pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search macros, hotkeys..."
-            className="w-full h-8 pl-9 pr-4 text-xs rounded-full liquid-glass-panel-subtle focus:liquid-glass-highlight focus:outline-none placeholder:text-[#5A6B87]/50 text-[#142347] transition-all"
-          />
         </div>
       </div>
 

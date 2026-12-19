@@ -9,7 +9,6 @@ import { api } from './api';
 import { AppConfig, Macro, KeyEvent } from './types';
 
 export function App() {
-  const [searchQuery, setSearchQuery] = useState('');
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [selectedMacroId, setSelectedMacroId] = useState<string | null>(null);
   const [isListeningKey, setIsListeningKey] = useState(false);
@@ -96,15 +95,7 @@ export function App() {
   const currentProfile = config ? (config.profiles.find((p) => p.id === config.active_profile_id) || config.profiles[0]) : null;
   const allMacros = currentProfile?.macros || [];
 
-  const filteredMacros = searchQuery.trim()
-    ? allMacros.filter(
-        (m) =>
-          m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          (m.bind_key && (keyNames[m.bind_key] || '').toLowerCase().includes(searchQuery.toLowerCase()))
-      )
-    : allMacros;
-
-  const currentMacro = allMacros.find((m) => m.id === selectedMacroId) || filteredMacros[0] || null;
+  const currentMacro = allMacros.find((m) => m.id === selectedMacroId) || allMacros[0] || null;
   const currentMacroIndex = currentMacro ? allMacros.findIndex((m) => m.id === currentMacro.id) : -1;
 
   // Save config helper (Deadlock free!)
@@ -506,7 +497,45 @@ export function App() {
     setIsPaused(nextPaused);
   };
 
-  // Legacy import via Windows Open File Dialog
+  // Export current macro to .koto file
+  const handleExportMacro = async () => {
+    if (!currentMacro) return;
+    try {
+      const payload = {
+        format: 'kotofy',
+        version: 1,
+        type: 'macro',
+        name: currentMacro.name,
+        bind_key: currentMacro.bind_key,
+        play_mode: currentMacro.play_mode,
+        repeat_delay_ms: currentMacro.repeat_delay_ms,
+        is_enabled: currentMacro.is_enabled,
+        events: currentMacro.events,
+      };
+      await api.exportKotoFile(currentMacro.name, JSON.stringify(payload, null, 2));
+    } catch (err) {
+      console.error('Error exporting macro:', err);
+    }
+  };
+
+  // Export active profile (all macros) to .koto file
+  const handleExportProfile = async () => {
+    if (!currentProfile) return;
+    try {
+      const payload = {
+        format: 'kotofy',
+        version: 1,
+        type: 'profile',
+        name: currentProfile.name,
+        macros: currentProfile.macros,
+      };
+      await api.exportKotoFile(currentProfile.name, JSON.stringify(payload, null, 2));
+    } catch (err) {
+      console.error('Error exporting profile:', err);
+    }
+  };
+
+  // Import .koto, .zmacro, or .zprofile via Windows Open File Dialog
   const handleImportLegacy = () => {
     fileInputRef.current?.click();
   };
@@ -529,7 +558,7 @@ export function App() {
       setConfig(latestConfig);
       const prof = latestConfig.profiles.find((p) => p.id === latestConfig.active_profile_id) || latestConfig.profiles[0];
       if (prof && prof.macros.length > 0) {
-        setSelectedMacroId(prof.macros[0].id);
+        setSelectedMacroId(prof.macros[prof.macros.length - 1].id);
       }
     }
 
@@ -564,8 +593,6 @@ export function App() {
     <div className="flex flex-col h-screen w-screen overflow-hidden relative font-sans bg-[#E6EDF5] text-[#142347]">
       {/* Top Drag Bar & Navigation */}
       <Header
-        searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
         isPaused={isPaused}
         onTogglePause={handleTogglePause}
         pauseKeyName={config?.global_pause_vk ? (keyNames[config.global_pause_vk] || (config.global_pause_vk === 123 ? 'F12' : `0x${config.global_pause_vk.toString(16).toUpperCase()}`)) : 'F12'}
@@ -585,6 +612,7 @@ export function App() {
           onAddMacro={handleAddMacro}
           onToggleMacroEnabled={handleToggleMacroEnabled}
           onImportLegacy={handleImportLegacy}
+          onExportProfile={handleExportProfile}
           keyNames={keyNames}
           onOpenSettings={() => setIsSettingsOpen(true)}
         />
@@ -605,6 +633,7 @@ export function App() {
               onAddKey={handleAddKey}
               onUpdateMacro={handleUpdateMacro}
               onDeleteMacro={handleDeleteMacro}
+              onExportMacro={handleExportMacro}
               onBatchDelayMod={handleBatchDelayMod}
               hotkeyLabel={currentMacroHotkeyLabel}
             />
@@ -625,11 +654,11 @@ export function App() {
         </main>
       </div>
 
-      {/* Hidden File Picker for .zmacro and .zprofile files */}
+      {/* Hidden File Picker for .koto, .zmacro, and .zprofile files */}
       <input
         ref={fileInputRef}
         type="file"
-        accept=".zmacro,.zprofile,.json"
+        accept=".koto,.zmacro,.zprofile,.json"
         multiple
         className="hidden"
         onChange={handleFileSelect}
