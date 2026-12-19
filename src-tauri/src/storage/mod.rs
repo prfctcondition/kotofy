@@ -45,7 +45,9 @@ impl StorageManager {
 
     pub fn save(&self, config: &AppConfig) -> Result<(), std::io::Error> {
         let json = serde_json::to_string_pretty(config)?;
-        fs::write(&self.config_path, json)
+        let tmp_path = self.config_path.with_extension("json.tmp");
+        fs::write(&tmp_path, json)?;
+        fs::rename(&tmp_path, &self.config_path)
     }
 
     pub fn import_legacy_macros(&self, config: &mut AppConfig) {

@@ -9,6 +9,10 @@ use serde::{Deserialize, Serialize};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Manager, State};
+use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE, WAIT_OBJECT_0};
+use windows_sys::Win32::System::Threading::{
+    CreateEventW, CreateMutexW, SetEvent, WaitForSingleObject, INFINITE,
+};
 
 use crate::engine::EngineCoordinator;
 use crate::models::{AppConfig, KeyEvent, vk::vk_to_string};
@@ -174,7 +178,82 @@ fn app_hide(window: tauri::Window) {
     let _ = window.hide();
 }
 
+struct SingleInstanceGuard {
+    _mutex: HANDLE,
+    show_event: HANDLE,
+}
+
+unsafe impl Send for SingleInstanceGuard {}
+unsafe impl Sync for SingleInstanceGuard {}
+
+impl Drop for SingleInstanceGuard {
+    fn drop(&mut self) {
+        unsafe {
+            if !self.show_event.is_null() {
+                CloseHandle(self.show_event);
+            }
+            if !self._mutex.is_null() {
+                CloseHandle(self._mutex);
+            }
+        }
+    }
+}
+
+fn to_wide_null(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+/// Ensures only one Kotofy instance runs at a time.
+/// Returns `Some(guard)` for the primary instance, or `None` after signaling the existing instance to show.
+fn acquire_single_instance() -> Option<SingleInstanceGuard> {
+    let mutex_name = to_wide_null("Local\\Kotofy_SingleInstance_Mutex");
+    let event_name = to_wide_null("Local\\Kotofy_ShowWindow_Event");
+
+    unsafe {
+        let mutex = CreateMutexW(std::ptr::null(), 1, mutex_name.as_ptr());
+        if mutex.is_null() {
+            // If mutex creation unexpectedly fails, avoid blocking app startup.
+            return Some(SingleInstanceGuard {
+                _mutex: std::ptr::null_mut(),
+                show_event: std::ptr::null_mut(),
+            });
+        }
+
+        let already_exists = GetLastError() == ERROR_ALREADY_EXISTS;
+        let show_event = CreateEventW(std::ptr::null(), 0, 0, event_name.as_ptr());
+
+        if already_exists {
+            if !show_event.is_null() {
+                let _ = SetEvent(show_event);
+                CloseHandle(show_event);
+            }
+            CloseHandle(mutex);
+            return None;
+        }
+
+        Some(SingleInstanceGuard {
+            _mutex: mutex,
+            show_event,
+        })
+    }
+}
+
+fn show_main_window(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_skip_taskbar(false);
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
 pub fn run() {
+    let single_instance = match acquire_single_instance() {
+        Some(guard) => guard,
+        None => return,
+    };
+    let show_event_raw = single_instance.show_event as usize;
+
     let storage = StorageManager::new();
     let config = Arc::new(RwLock::new(storage.load_or_default()));
     let engine = Arc::new(EngineCoordinator::new(config.clone()));
@@ -191,6 +270,24 @@ pub fn run() {
     tauri::Builder::default()
         .setup(move |app| {
             engine_for_setup.set_app_handle(app.handle().clone());
+
+            // Listen for secondary instance launch signals and restore the existing window
+            if show_event_raw != 0 {
+                let handle = app.handle().clone();
+                std::thread::Builder::new()
+                    .name("kotofy-single-instance".to_string())
+                    .spawn(move || {
+                        let event_handle = show_event_raw as HANDLE;
+                        loop {
+                            let res = unsafe { WaitForSingleObject(event_handle, INFINITE) };
+                            if res != WAIT_OBJECT_0 {
+                                break;
+                            }
+                            show_main_window(&handle);
+                        }
+                    })
+                    .ok();
+            }
 
             // 1. Build tray context menu in English ("Open" and "Exit")
             let open_i = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
@@ -210,12 +307,7 @@ pub fn run() {
                 .on_menu_event(|app, event| {
                     match event.id.as_ref() {
                         "open" => {
-                            if let Some(window) = app.get_webview_window("main") {
-                                let _ = window.show();
-                                let _ = window.set_skip_taskbar(false);
-                                let _ = window.unminimize();
-                                let _ = window.set_focus();
-                            }
+                            show_main_window(app);
                         }
                         "exit" => {
                             app.exit(0);
@@ -231,13 +323,7 @@ pub fn run() {
                         ..
                     } = event
                     {
-                        let app = tray.app_handle();
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.set_skip_taskbar(false);
-                            let _ = window.unminimize();
-                            let _ = window.set_focus();
-                        }
+                        show_main_window(tray.app_handle());
                     }
                 })
                 .build(app)?;

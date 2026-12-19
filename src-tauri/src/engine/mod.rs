@@ -82,20 +82,8 @@ impl EngineCoordinator {
     }
 
     fn handle_incoming_key(&self, evt: HookKeyEvent) {
-        // Auto-repeat debounce: ignore repeating WM_KEYDOWN across both recording and playback
-        let vk_idx = evt.vk as usize;
-        if vk_idx < 256 {
-            if evt.down {
-                let already_down = self.key_was_down[vk_idx].swap(true, Ordering::SeqCst);
-                if already_down {
-                    return; // Ignore keyboard auto-repeat!
-                }
-            } else {
-                self.key_was_down[vk_idx].store(false, Ordering::SeqCst);
-            }
-        }
-
-        // Handle global pause toggle hotkey
+        // Handle global pause toggle hotkey before key_was_down debounce
+        // (pause key repeats are already filtered in HookEngine).
         let pause_vk = self.hook.pause_toggle_vk();
         if pause_vk != 0 && evt.vk == pause_vk && evt.down {
             let is_p = self.hook.is_paused();
@@ -107,6 +95,19 @@ impl EngineCoordinator {
                 let _ = app.emit("engine-pause-changed", is_p);
             }
             return;
+        }
+
+        // Auto-repeat debounce: ignore repeating WM_KEYDOWN across both recording and playback
+        let vk_idx = evt.vk as usize;
+        if vk_idx < 256 {
+            if evt.down {
+                let already_down = self.key_was_down[vk_idx].swap(true, Ordering::SeqCst);
+                if already_down {
+                    return; // Ignore keyboard auto-repeat!
+                }
+            } else {
+                self.key_was_down[vk_idx].store(false, Ordering::SeqCst);
+            }
         }
 
         if self.is_recording.load(Ordering::Relaxed) {

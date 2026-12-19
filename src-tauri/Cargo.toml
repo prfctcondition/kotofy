@@ -1,6 +1,6 @@
 [package]
 name = "kotofy"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Kotofy — Ultra-low-latency gaming macro engine with Nordic Liquid Glass UI"
 
@@ -18,6 +18,7 @@ windows-sys = { version = "0.61.2", features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Accessibility",
     "Win32_System_Threading",
+    "Win32_Security",
     "Win32_System_ProcessStatus",
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_LibraryLoader",

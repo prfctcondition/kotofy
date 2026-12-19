@@ -36,6 +36,7 @@ pub struct HookSharedState {
     pub bound_keys: [AtomicBool; 256],
     pub is_paused: AtomicBool,
     pub pause_toggle_vk: AtomicU32,
+    pub pause_key_down: AtomicBool,
     pub hook_mode: AtomicU32,
     pub key_sender: crossbeam_channel::Sender<HookKeyEvent>,
     pub capture_sender: crossbeam_channel::Sender<u32>,
@@ -93,15 +94,23 @@ unsafe extern "system" fn low_level_keyboard_proc(
 
     // PRIORITY 3: Global pause toggle check (works in any window)
     let pause_vk = state.pause_toggle_vk.load(Ordering::Relaxed);
-    if pause_vk != 0 && vk == pause_vk && down {
-        let was_paused = state.is_paused.load(Ordering::Relaxed);
-        state.is_paused.store(!was_paused, Ordering::SeqCst);
-        let _ = state.key_sender.try_send(HookKeyEvent {
-            vk,
-            down,
-            delta_ms: 0.0,
-        });
-        return 1; // Suppress the pause hotkey itself
+    if pause_vk != 0 && vk == pause_vk {
+        if down {
+            // Ignore OS key auto-repeat while the pause key is held down
+            if !state.pause_key_down.swap(true, Ordering::SeqCst) {
+                let was_paused = state.is_paused.load(Ordering::Relaxed);
+                state.is_paused.store(!was_paused, Ordering::SeqCst);
+                let _ = state.key_sender.try_send(HookKeyEvent {
+                    vk,
+                    down: true,
+                    delta_ms: 0.0,
+                });
+            }
+            return 1; // Suppress the pause hotkey itself
+        } else {
+            state.pause_key_down.store(false, Ordering::SeqCst);
+            return 1;
+        }
     }
 
     // HookMode::Idle - When paused, do not process bindings
@@ -160,6 +169,7 @@ impl HookEngine {
             bound_keys,
             is_paused: AtomicBool::new(false),
             pause_toggle_vk: AtomicU32::new(0),
+            pause_key_down: AtomicBool::new(false),
             hook_mode: AtomicU32::new(HookMode::Idle as u32),
             key_sender: key_tx,
             capture_sender: cap_tx,

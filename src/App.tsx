@@ -128,8 +128,13 @@ export function App() {
 
   const handleAddProfile = (name: string) => {
     if (!config) return;
+    const slug = name.toLowerCase().trim().replace(/\s+/g, '-') || 'profile';
+    const uniqueSuffix =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().slice(0, 8)
+        : Date.now().toString(36);
     const newProf = {
-      id: name.toLowerCase().replace(/\s+/g, '-'),
+      id: `${slug}-${uniqueSuffix}`,
       name,
       macros: [],
     };

@@ -48,13 +48,13 @@ impl ProcessWatcher {
                     // Check if filter configuration was changed without allocating repeatedly
                     if FILTER_DIRTY.swap(false, Ordering::AcqRel) {
                         let filter_guard = TARGET_FILTER.read();
-                        local_target = filter_guard.to_lowercase();
-                        local_target_clean = local_target.trim_end_matches(".exe").to_string();
+                        local_target = filter_guard.trim().to_lowercase();
+                        local_target_clean = local_target.trim_end_matches(".exe").trim().to_string();
                         drop(filter_guard);
                         last_hwnd = std::ptr::null_mut(); // Force re-eval on config change
                     }
 
-                    if local_target.is_empty() {
+                    if local_target_clean.is_empty() {
                         IS_TARGET_ACTIVE.store(true, Ordering::Relaxed);
                         continue;
                     }
@@ -93,16 +93,18 @@ impl ProcessWatcher {
     }
 
     pub fn set_filter(&self, name: &str, enabled: bool) {
-        *TARGET_FILTER.write() = name.to_string();
+        let trimmed = name.trim();
+        *TARGET_FILTER.write() = trimmed.to_string();
         FILTER_DIRTY.store(true, Ordering::Release);
         FILTER_ENABLED.store(enabled, Ordering::Release);
 
-        if !enabled || name.is_empty() {
+        let target_lower = trimmed.to_lowercase();
+        let target_clean = target_lower.trim_end_matches(".exe").trim();
+
+        if !enabled || target_clean.is_empty() {
             IS_TARGET_ACTIVE.store(true, Ordering::Release);
         } else {
             // Immediate synchronous check for instantaneous feedback upon clicking Save/Apply
-            let target_lower = name.to_lowercase();
-            let target_clean = target_lower.trim_end_matches(".exe");
             let hwnd = unsafe { GetForegroundWindow() };
             let mut matched = false;
             if !hwnd.is_null() {
@@ -165,8 +167,8 @@ unsafe fn check_window_process(hwnd: HWND, target_lower: &str, target_clean: &st
 
         return exe_name == target_lower
             || exe_clean == target_clean
-            || exe_clean.contains(target_clean)
-            || exe_name.contains(target_lower);
+            || (!target_clean.is_empty() && exe_clean.contains(target_clean))
+            || (!target_lower.is_empty() && exe_name.contains(target_lower));
     }
 
     false
