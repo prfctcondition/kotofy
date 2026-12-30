@@ -72,9 +72,10 @@ jobs:
           if (gh release view $tag 2>$null) {
             gh release upload $tag $installer --clobber
           } else {
-            gh release create $tag $installer `
-              --title "kotofy $tag" `
-              --notes "- export active profile with all macros to .koto
-- remove single-macro export button
-- build windows installer via github actions (msvc, no libunwind.dll required)"
+            $notes = @(
+              "- export active profile with all macros to .koto"
+              "- remove single-macro export button"
+              "- build windows installer via github actions (msvc, no libunwind.dll required)"
+            ) -join "`n"
+            gh release create $tag $installer --title "kotofy $tag" --notes $notes
           }
