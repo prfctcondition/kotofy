@@ -63,14 +63,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             onClick={onExportProfile}
             className="w-7 h-7 rounded-full flex items-center justify-center liquid-glass-pill hover:liquid-glass-highlight text-[#142347] transition-all"
-            title="Export active profile (.koto)"
+            title="Export profile with all macros (.koto)"
           >
             <Download className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={onImportLegacy}
             className="w-7 h-7 rounded-full flex items-center justify-center liquid-glass-pill hover:liquid-glass-highlight text-[#142347] transition-all"
-            title="Import macros (.koto, .zmacro, .zprofile)"
+            title="Import profile or macro (.koto, .zmacro, .zprofile)"
           >
             <Upload className="w-3.5 h-3.5" />
           </button>
@@ -248,7 +248,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <SettingsIcon className="w-3.5 h-3.5" />
           <span>Engine Settings</span>
         </button>
-        <span className="text-[10px] font-mono text-[#5A6B87]/60">v0.1.2</span>
+        <span className="text-[10px] font-mono text-[#5A6B87]/60">v0.1.3</span>
       </div>
     </aside>
   );

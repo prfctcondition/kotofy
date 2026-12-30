@@ -497,28 +497,7 @@ export function App() {
     setIsPaused(nextPaused);
   };
 
-  // Export current macro to .koto file
-  const handleExportMacro = async () => {
-    if (!currentMacro) return;
-    try {
-      const payload = {
-        format: 'kotofy',
-        version: 1,
-        type: 'macro',
-        name: currentMacro.name,
-        bind_key: currentMacro.bind_key,
-        play_mode: currentMacro.play_mode,
-        repeat_delay_ms: currentMacro.repeat_delay_ms,
-        is_enabled: currentMacro.is_enabled,
-        events: currentMacro.events,
-      };
-      await api.exportKotoFile(currentMacro.name, JSON.stringify(payload, null, 2));
-    } catch (err) {
-      console.error('Error exporting macro:', err);
-    }
-  };
-
-  // Export active profile (all macros) to .koto file
+  // Export active profile (with all its macros) to .koto file
   const handleExportProfile = async () => {
     if (!currentProfile) return;
     try {
@@ -633,7 +612,6 @@ export function App() {
               onAddKey={handleAddKey}
               onUpdateMacro={handleUpdateMacro}
               onDeleteMacro={handleDeleteMacro}
-              onExportMacro={handleExportMacro}
               onBatchDelayMod={handleBatchDelayMod}
               hotkeyLabel={currentMacroHotkeyLabel}
             />

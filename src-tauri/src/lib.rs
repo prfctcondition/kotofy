@@ -146,7 +146,7 @@ async fn export_koto_file(default_name: String, content: String) -> Result<Optio
             })
             .collect();
         let base_name = if sanitized.is_empty() {
-            "macro.koto".to_string()
+            "profile.koto".to_string()
         } else if sanitized.to_lowercase().ends_with(".koto") {
             sanitized
         } else {
@@ -158,11 +158,11 @@ async fn export_koto_file(default_name: String, content: String) -> Result<Optio
             file_buf[i] = unit;
         }
 
-        let filter: Vec<u16> = "Kotofy Macro (*.koto)\0*.koto\0All Files (*.*)\0*.*\0\0"
+        let filter: Vec<u16> = "Kotofy Profile (*.koto)\0*.koto\0All Files (*.*)\0*.*\0\0"
             .encode_utf16()
             .collect();
         let def_ext: Vec<u16> = "koto\0".encode_utf16().collect();
-        let title: Vec<u16> = "Export to .koto\0".encode_utf16().collect();
+        let title: Vec<u16> = "Export Profile to .koto\0".encode_utf16().collect();
 
         let mut ofn: OPENFILENAMEW = unsafe { std::mem::zeroed() };
         ofn.lStructSize = std::mem::size_of::<OPENFILENAMEW>() as u32;

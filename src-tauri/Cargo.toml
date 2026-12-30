@@ -1,6 +1,6 @@
 [package]
 name = "kotofy"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2021"
 description = "Kotofy — Ultra-low-latency gaming macro engine with Nordic Liquid Glass UI"
 

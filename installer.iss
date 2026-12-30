@@ -2,7 +2,7 @@
 ; Kotofy — Ultra-low-latency gaming macro engine with Nordic Liquid Glass UI
 
 #define MyAppName "Kotofy"
-#define MyAppVersion "0.1.2"
+#define MyAppVersion "0.1.3"
 #define MyAppPublisher "prfctcondition"
 #define MyAppURL "https://github.com/prfctcondition/kotofy"
 #define MyAppExeName "kotofy.exe"
@@ -40,8 +40,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "kotofy.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "WebView2Loader.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "libunwind.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "WebView2Loader.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "libunwind.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "app.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
